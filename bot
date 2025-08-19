@@ -1,0 +1,178 @@
+import logging
+from aiogram import Bot, Dispatcher, executor, types
+from aiogram.types import ReplyKeyboardMarkup, InlineKeyboardMarkup, InlineKeyboardButton
+from aiogram.utils.exceptions import ChatNotFound
+
+API_TOKEN = "YOUR_BOT_TOKEN"  # 👉 вставь токен от BotFather
+CHANNEL_ID = "@toweravia"     # 👉 канал для проверки подписки
+
+logging.basicConfig(level=logging.INFO)
+
+bot = Bot(token=API_TOKEN, parse_mode="HTML")
+dp = Dispatcher(bot)
+
+# словарь для хранения языка пользователей
+user_language = {}
+
+# -------------------- ТЕКСТЫ НА РАЗНЫХ ЯЗЫКАХ --------------------
+texts = {
+    "Русский": {
+        "welcome": "Добро пожаловать, TowerRushBoT.\nДля использования бота подпишитесь на наш канал.",
+        "not_subscribed": "❌ Вы не подписаны на канал! Подпишитесь и нажмите «Проверить подписку».",
+        "reg": (
+            "🤖 Наш бот работает на нейросети OpenAI!\n"
+            "🎮 Для его обучения было проведено более 30 тысяч игр.\n\n"
+            "Сегодня пользователи уже зарабатывают от 15 до 25% от своего 💵 депозита каждый день!\n\n"
+            "Точность бота — 92%, и он продолжает совершенствоваться.\n\n"
+            "Следуйте простым шагам:\n\n"
+            "🔸 Шаг 1. Зарегистрируйтесь в 1WIN.\n"
+            "[Если сайт недоступен — подключите VPN (например, Швеция). Популярные бесплатные: VPNIFY, Planet VPN, Hotspot VPN.]\n"
+            "❗️Регистрация и промокод обязательны для доступа к сигналам.\n\n"
+            "🔸 Шаг 2. Пополните игровой баланс.\n"
+            "🔸 Шаг 3. Откройте игры 1WIN и выберите подходящую.\n"
+            "🔸 Шаг 4. Получите сигнал от бота и сделайте ставку.\n"
+            "🔸 Шаг 5. Если ставка не сыграла — удвойте сумму (х2), чтобы отбить потери на следующем сигнале."
+        )
+    },
+    "English": {
+        "welcome": "Welcome to TowerRushBoT.\nTo use the bot, please subscribe to our channel.",
+        "not_subscribed": "❌ You are not subscribed! Please subscribe and click «Check subscription».",
+        "reg": (
+            "🤖 Our bot works on OpenAI neural network!\n"
+            "🎮 It was trained with more than 30,000 games.\n\n"
+            "Today users already earn 15-25% of their 💵 deposit daily!\n\n"
+            "Bot accuracy — 92% and keeps improving.\n\n"
+            "Follow these steps:\n\n"
+            "🔸 Step 1. Register at 1WIN.\n"
+            "[If the site is unavailable — use VPN (e.g., Sweden). Free options: VPNIFY, Planet VPN, Hotspot VPN.]\n"
+            "❗️Registration and promo code are required to access signals.\n\n"
+            "🔸 Step 2. Fund your account.\n"
+            "🔸 Step 3. Open 1WIN games and choose one.\n"
+            "🔸 Step 4. Get signal from bot and place a bet.\n"
+            "🔸 Step 5. If you lose — double your bet (x2) next time to recover losses."
+        )
+    },
+    "Azərbaycan dili": {
+        "welcome": "Xoş gəlmisiniz, TowerRushBoT.\nBotdan istifadə etmək üçün kanalımıza abunə olun.",
+        "not_subscribed": "❌ Siz kanala abunə olmamısınız! Abunə olun və «Yoxlama» düyməsinə basın.",
+        "reg": (
+            "🤖 Botumuz OpenAI neyron şəbəkəsi ilə işləyir!\n"
+            "🎮 30,000-dən çox oyunla öyrədilmişdir.\n\n"
+            "İstifadəçilər artıq gündəlik depozitlərinin 15-25%-ni qazanırlar! 💵\n\n"
+            "Botun dəqiqliyi — 92% və daim inkişaf edir.\n\n"
+            "Sadə addımları izləyin:\n\n"
+            "🔸 Addım 1. 1WIN-də qeydiyyatdan keçin.\n"
+            "[Sayt açılmırsa — VPN istifadə edin (məsələn, İsveç). Pulsuz seçimlər: VPNIFY, Planet VPN, Hotspot VPN.]\n"
+            "❗️Qeydiyyat və promo kod siqnallara çıxış üçün məcburidir.\n\n"
+            "🔸 Addım 2. Balansı artırın.\n"
+            "🔸 Addım 3. 1WIN oyunlarını açın və seçin.\n"
+            "🔸 Addım 4. Botdan siqnal alın və mərc edin.\n"
+            "🔸 Addım 5. Mərc uduzarsa — növbəti siqnalda məbləği ikiqatlayın (x2)."
+        )
+    },
+    "O‘zbek": {
+        "welcome": "Xush kelibsiz, TowerRushBoT.\nBotdan foydalanish uchun kanalimizga obuna bo‘ling.",
+        "not_subscribed": "❌ Siz kanalga obuna bo‘lmadingiz! Obuna bo‘ling va «Tekshirish» tugmasini bosing.",
+        "reg": (
+            "🤖 Bizning bot OpenAI neyron tarmog‘ida ishlaydi!\n"
+            "🎮 30 mingdan ortiq o‘yinlar asosida o‘rgatilgan.\n\n"
+            "Foydalanuvchilar allaqachon har kuni depozitidan 15-25% gacha daromad olishmoqda! 💵\n\n"
+            "Bot aniqligi — 92% va rivojlanishda davom etmoqda.\n\n"
+            "Oddiy qadamlarni bajaring:\n\n"
+            "🔸 1-qadam. 1WIN’da ro‘yxatdan o‘ting.\n"
+            "[Sayt ishlamasa — VPN yoqing (masalan, Shvetsiya). Bepul variantlar: VPNIFY, Planet VPN, Hotspot VPN.]\n"
+            "❗️Ro‘yxatdan o‘tish va promo-kod signal olish uchun majburiy.\n\n"
+            "🔸 2-qadam. Balansingizni to‘ldiring.\n"
+            "🔸 3-qadam. 1WIN o‘yinlarini oching va tanlang.\n"
+            "🔸 4-qadam. Botdan signal oling va tikuv qo‘ying.\n"
+            "🔸 5-qadam. Agar tikuv yutqazsa — keyingi signaldagi tikuvni ikki baravar qiling (x2)."
+        )
+    },
+    "Հայերեն": {
+        "welcome": "Բարի գալուստ, TowerRushBoT.\nԲոտից օգտվելու համար բաժանորդագրվեք մեր ալիքին։",
+        "not_subscribed": "❌ Դուք բաժանորդագրված չեք ալիքին։ Բաժանորդագրվեք և սեղմեք «Ստուգել բաժանորդագրությունը»։",
+        "reg": (
+            "🤖 Մեր բոտը աշխատում է OpenAI նեյրոնային ցանցի հիման վրա!\n"
+            "🎮 Այն ուսումնասիրվել է ավելի քան 30․000 խաղի վրա։\n\n"
+            "Օգտատերերը արդեն ամեն օր վաստակում են իրենց ավանդի 15-25%-ը։ 💵\n\n"
+            "Բոտի ճշգրտությունը՝ 92% և շարունակ բարելավվում է։\n\n"
+            "Կատարեք այս պարզ քայլերը․\n\n"
+            "🔸 Քայլ 1․ Գրանցվեք 1WIN-ում։\n"
+            "[Եթե կայքը հասանելի չէ — միացրեք VPN (օր․՝ Շվեդիա)։ Անվճար տարբերակներ՝ VPNIFY, Planet VPN, Hotspot VPN։]\n"
+            "❗️Գրանցումն ու պրոմոկոդը պարտադիր են ազդանշաններին հասանելի լինելու համար։\n\n"
+            "🔸 Քայլ 2․ Լրացրեք ձեր հաշիվը։\n"
+            "🔸 Քայլ 3․ Բացեք 1WIN խաղերը և ընտրեք մեկը։\n"
+            "🔸 Քայլ 4․ Ստացեք ազդանշան բոտից և կատարեք խաղադրույք։\n"
+            "🔸 Քայլ 5․ Եթե խաղադրույքը չհաղթի — հաջորդ ազդանշանի ժամանակ կրկնապատկեք գումարը (x2)։"
+        )
+    },
+    "Türkçe": {
+        "welcome": "Hoş geldiniz, TowerRushBoT.\nBotu kullanmak için kanalımıza abone olun.",
+        "not_subscribed": "❌ Kanala abone değilsiniz! Abone olun ve «Aboneliği kontrol et» tuşuna basın.",
+        "reg": (
+            "🤖 Botumuz OpenAI sinir ağı ile çalışıyor!\n"
+            "🎮 30.000’den fazla oyunla eğitildi.\n\n"
+            "Kullanıcılar artık her gün yatırımlarının %15-25’ini kazanıyor! 💵\n\n"
+            "Bot doğruluğu — %92 ve gelişmeye devam ediyor.\n\n"
+            "Basit adımları izleyin:\n\n"
+            "🔸 Adım 1. 1WIN’de kayıt olun.\n"
+            "[Site açılmıyorsa — VPN kullanın (ör. İsveç). Ücretsiz seçenekler: VPNIFY, Planet VPN, Hotspot VPN.]\n"
+            "❗️Kayıt ve promosyon kodu sinyallere erişim için zorunludur.\n\n"
+            "🔸 Adım 2. Bakiye yükleyin.\n"
+            "🔸 Adım 3. 1WIN oyunlarını açın ve seçin.\n"
+            "🔸 Adım 4. Bottan sinyal alın ve bahis yapın.\n"
+            "🔸 Adım 5. Bahis kaybederse — bir sonraki sinyalde miktarı ikiye katlayın (x2)."
+        )
+    }
+}
+
+# -------------------- ШАГ 1: ВЫБОР ЯЗЫКА --------------------
+@dp.message_handler(commands=['start'])
+async def start(message: types.Message):
+    keyboard = ReplyKeyboardMarkup(resize_keyboard=True)
+    keyboard.add("Русский", "English")
+    keyboard.add("Azərbaycan dili", "O‘zbek")
+    keyboard.add("Հայերեն", "Türkçe")
+
+    await message.answer("Выберите язык / Choose language:", reply_markup=keyboard)
+
+
+# -------------------- ШАГ 2: ПРИВЕТСТВИЕ + ПОДПИСКА --------------------
+@dp.message_handler(lambda msg: msg.text in texts.keys())
+async def language_chosen(message: types.Message):
+    lang = message.text
+    user_language[message.from_user.id] = lang
+
+    lang_pack = texts.get(lang, texts["Русский"])
+
+    keyboard = InlineKeyboardMarkup()
+    keyboard.add(InlineKeyboardButton("📢 Подписаться / Subscribe", url="https://t.me/toweravia"))
+    keyboard.add(InlineKeyboardButton("✅ Проверить подписку / Check subscription", callback_data="check_sub"))
+
+    await message.answer(lang_pack["welcome"], reply_markup=keyboard)
+
+
+# -------------------- ПРОВЕРКА ПОДПИСКИ --------------------
+@dp.callback_query_handler(lambda c: c.data == "check_sub")
+async def check_subscription(callback: types.CallbackQuery):
+    user_id = callback.from_user.id
+    lang = user_language.get(user_id, "Русский")
+    lang_pack = texts.get(lang, texts["Русский"])
+
+    try:
+        member = await bot.get_chat_member(CHANNEL_ID, user_id)
+        if member.status in ["member", "administrator", "creator"]:
+            keyboard = InlineKeyboardMarkup()
+            keyboard.add(InlineKeyboardButton("🔗 Зарегистрироваться / Register", url="https://1win.com/"))
+            await callback.message.answer(lang_pack["reg"], reply_markup=keyboard)
+        else:
+            await callback.message.answer(lang_pack["not_subscribed"])
+    except ChatNotFound:
+        await callback.message.answer("Ошибка при проверке подписки. Попробуйте снова.")
+
+    await callback.answer()
+
+
+# -------------------- ЗАПУСК --------------------
+if __name__ == '__main__':
+    executor.start_polling(dp, skip_updates=True)
